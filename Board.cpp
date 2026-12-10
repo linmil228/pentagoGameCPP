@@ -48,3 +48,23 @@ void Board::print() const {
 
     cout << '\n';
 }
+// ставим фишку, если клетка свободна и координаты верные
+bool Board::put(int row, int col, char symbol) {
+    if (row < 0 || row >= 6 || col < 0 || col >= 6) {
+        return false;
+    }
+
+    if (cells[row][col] != '.') {
+        return false;
+    }
+
+    cells[row][col] = symbol;
+    return true;
+}
+
+// убираем фишку, если игрок не закончил ход
+void Board::remove(int row, int col) {
+    if (row >= 0 && row < 6 && col >= 0 && col < 6) {
+        cells[row][col] = '.';
+    }
+}
