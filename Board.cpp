@@ -93,3 +93,51 @@ void Board::rotate(int quadrant, bool clockwise) {
         }
     }
 }
+// проверяем, есть ли пять одинаковых фишек подряд
+bool Board::hasFive(char symbol) const {
+    const int directions[4][2] = {
+        {0, 1},   // по горизонтали
+        {1, 0},   // по вертикали
+        {1, 1},   // по диагонали вниз и вправо
+        {1, -1}   // по диагонали вниз и влево
+    };
+
+    for (int row = 0; row < 6; row++) {
+        for (int col = 0; col < 6; col++) {
+            // проверяем пять клеток в каждом направлении
+            for (const auto& direction : directions) {
+                bool lineFound = true;
+
+                for (int step = 0; step < 5; step++) {
+                    int nextRow = row + direction[0] * step;
+                    int nextCol = col + direction[1] * step;
+
+                    if (nextRow < 0 || nextRow >= 6 ||
+                        nextCol < 0 || nextCol >= 6 ||
+                        cells[nextRow][nextCol] != symbol) {
+                        lineFound = false;
+                        break;
+                    }
+                }
+
+                if (lineFound) {
+                    return true;
+                }
+            }
+        }
+    }
+
+    return false;
+}
+// проверяем, заполнено ли поле
+bool Board::full() const {
+    for (const auto& row : cells) {
+        for (char cell : row) {
+            if (cell == '.') {
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
