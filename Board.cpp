@@ -68,3 +68,27 @@ void Board::remove(int row, int col) {
         cells[row][col] = '.';
     }
 }
+// поворачиваем квадрант на 90 градусов
+void Board::rotate(int quadrant, bool clockwise) {
+    int startRow = (quadrant >= 3) ? 3 : 0;
+    int startCol = (quadrant == 2 || quadrant == 4) ? 3 : 0;
+    vector<vector<char>> part(3, vector<char>(3));
+
+    // копируем клетки квадранта, чтобы не потерять их при повороте
+    for (int row = 0; row < 2; row++) {
+        for (int col = 0; col < 2; col++) {
+            part[row][col] = cells[startRow + row][startCol + col];
+        }
+    }
+
+    // при повороте по часовой берём part[2 - col][row]
+    // при повороте против часовой берём part[col][2 - row]
+    for (int row = 0; row < 2; row++) {
+        for (int col = 0; col < 2; col++) {
+            if (clockwise) {                cells[startRow + row][startCol + col] = part[2 - col][row];
+            } else {
+                cells[startRow + row][startCol + col] = part[col][2 - row];
+            }
+        }
+    }
+}
