@@ -1,0 +1,50 @@
+#include "Board.h"
+
+#include <iostream>
+
+using namespace std;
+
+// создаём пустое поле 6 на 6
+Board::Board() {
+    reset();
+}
+
+// заполняем поле точками
+void Board::reset() {
+    cells.assign(6, vector<char>(6, '.'));
+}
+// выводим поле с координатами и номерами квадрантов
+void Board::print() const {
+    cout << "\nКвадранты: 1 — верхний левый, 2 — верхний правый,\n";
+    cout << "           3 — нижний левый, 4 — нижний правый.\n";
+    cout << "             1 2 3   4 5 6\n";
+    cout << "           -----------------\n";
+
+    for (int row = 0; row < 6; row++) {
+        cout << "       " << row + 1 << " | ";
+        for (int col = 0; col < 6; col++) {
+            char value = cells[row][col];
+
+            if (value == 'X') {
+                cout << value;
+            } else if (value == 'O') {
+                cout << value;
+            } else {
+                cout << value;
+            }
+
+            if (col == 2) {
+                cout << " | ";
+            } else {
+                cout << ' ';
+            }
+        }
+        cout << '\n';
+
+        if (row == 2) {
+            cout << "           -----------------\n";
+        }
+    }
+
+    cout << '\n';
+}
