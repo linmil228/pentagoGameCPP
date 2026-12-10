@@ -68,3 +68,76 @@ void Board::remove(int row, int col) {
         cells[row][col] = '.';
     }
 }
+// поворачиваем квадрант на 90 градусов
+void Board::rotate(int quadrant, bool clockwise) {
+    int startRow = (quadrant >= 3) ? 3 : 0;
+    int startCol = (quadrant == 2 || quadrant == 4) ? 3 : 0;
+    vector<vector<char>> part(3, vector<char>(3));
+
+    // копируем клетки квадранта, чтобы не потерять их при повороте
+    for (int row = 0; row < 3; row++) {
+        for (int col = 0; col < 3; col++) {
+            part[row][col] = cells[startRow + row][startCol + col];
+        }
+    }
+
+    // при повороте по часовой берём part[2 - col][row]
+    // при повороте против часовой берём part[col][2 - row]
+    for (int row = 0; row < 3; row++) {
+        for (int col = 0; col < 3; col++) {
+            if (clockwise) {                
+                cells[startRow + row][startCol + col] = part[2 - col][row];
+            } else {
+                cells[startRow + row][startCol + col] = part[col][2 - row];
+            }
+        }
+    }
+}
+// проверяем, есть ли пять одинаковых фишек подряд
+bool Board::hasFive(char symbol) const {
+    const int directions[4][2] = {
+        {0, 1},   // по горизонтали
+        {1, 0},   // по вертикали
+        {1, 1},   // по диагонали вниз и вправо
+        {1, -1}   // по диагонали вниз и влево
+    };
+
+    for (int row = 0; row < 6; row++) {
+        for (int col = 0; col < 6; col++) {
+            // проверяем пять клеток в каждом направлении
+            for (const auto& direction : directions) {
+                bool lineFound = true;
+
+                for (int step = 0; step < 5; step++) {
+                    int nextRow = row + direction[0] * step;
+                    int nextCol = col + direction[1] * step;
+
+                    if (nextRow < 0 || nextRow >= 6 ||
+                        nextCol < 0 || nextCol >= 6 ||
+                        cells[nextRow][nextCol] != symbol) {
+                        lineFound = false;
+                        break;
+                    }
+                }
+
+                if (lineFound) {
+                    return true;
+                }
+            }
+        }
+    }
+
+    return false;
+}
+// проверяем, заполнено ли поле
+bool Board::full() const {
+    for (const auto& row : cells) {
+        for (char cell : row) {
+            if (cell == '.') {
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
