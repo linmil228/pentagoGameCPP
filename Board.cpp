@@ -1,4 +1,5 @@
 #include "Board.h"
+#include "ConsoleColors.h"
 
 #include <iostream>
 #include <string>
@@ -16,38 +17,42 @@ void Board::reset() {
 }
 // выводим поле с координатами и номерами квадрантов
 void Board::print() const {
-    cout << "\nКвадранты: 1 — верхний левый, 2 — верхний правый,\n";
-    cout << "           3 — нижний левый, 4 — нижний правый.\n";
-    cout << "             1 2 3   4 5 6\n";
-    cout << "           -----------------\n";
+    cout << "\nКвадранты: 1 — верхний левый | 2 — верхний правый\n";
+    cout << "           3 — нижний левый  | 4 — нижний правый\n";
+    cout << "      1   2   3   4   5   6\n";
+    cout << "    ┌───┬───┬───╥───┬───┬───┐\n";
 
     for (int row = 0; row < 6; row++) {
-        cout << "       " << row + 1 << " | ";
+        cout << " " << row + 1 << "  │";
+
         for (int col = 0; col < 6; col++) {
             char value = cells[row][col];
+            cout << ' ';
 
             if (value == 'X') {
-                cout << value;
+                cout << Colors::RED << value << Colors::RESET;
             } else if (value == 'O') {
-                cout << value;
+                cout << Colors::BLUE << value << Colors::RESET;
             } else {
                 cout << value;
             }
 
+            cout << ' ';
+
             if (col == 2) {
-                cout << " | ";
+                cout << "║";
             } else {
-                cout << ' ';
+                cout << "│";
             }
         }
         cout << '\n';
 
         if (row == 2) {
-            cout << "           -----------------\n";
+            cout << "    ╞═══╪═══╪═══╬═══╪═══╪═══╡\n";
         }
     }
 
-    cout << '\n';
+    cout << "    └───┴───┴───╨───┴───┴───┘\n\n";
 }
 // ставим фишку, если клетка свободна и координаты верные
 bool Board::put(int row, int col, char symbol) {
