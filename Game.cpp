@@ -1,10 +1,15 @@
 #include "Game.h"
 #include "ConsoleColors.h"
 
+#include <fstream>
 #include <iostream>
 #include <sstream>
 
 using namespace std;
+
+namespace {
+    const string SAVE_FILE = "pentago_save.txt";
+}
 
 // читаем выбранный пункт меню, q — выход
 bool Game::readMenuChoice(int& choice) {
@@ -207,4 +212,111 @@ Game::MoveResult Game::makeMove() {
     moves++;
 
     return MoveResult::Completed;
+}
+
+// сохраняем незаконченную игру в файл
+bool Game::saveGame() const {
+    ofstream file(SAVE_FILE);
+
+    if (!file) {
+        cout << Colors::RED << "Не удалось сохранить игру.\n" << Colors::RESET;
+        return false;
+    }
+
+    file << "PENTAGO_SAVE_1\n";
+    file << first.name << '\n';
+    file << second.name << '\n';
+    file << currentPlayer << ' ' << moves << '\n';
+    board.save(file);
+
+    if (!file) {
+        cout << Colors::RED << "При записи файла произошла ошибка.\n" << Colors::RESET;
+        return false;
+    }
+
+    cout << Colors::GREEN << "Игра сохранена в файл " << SAVE_FILE << ".\n" << Colors::RESET;
+    return true;
+}
+
+// проверяем сохранение перед загрузкой
+bool Game::loadGame() {
+    ifstream file(SAVE_FILE);
+
+    if (!file) {
+        cout << Colors::RED << "Файл сохранения не найден.\n" << Colors::RESET;
+        return false;
+    }
+
+    string version;
+    string firstName;
+    string secondName;
+    string moveLine;
+
+    if (!getline(file, version) ||
+        !getline(file, firstName) || !getline(file, secondName) ||
+        !getline(file, moveLine)) {
+        cout << Colors::RED << "Файл сохранения повреждён.\n" << Colors::RESET;
+        return false;
+    }
+
+    if (!version.empty() && version.back() == '\r') {
+        version.pop_back();
+    }
+    if (!moveLine.empty() && moveLine.back() == '\r') {
+        moveLine.pop_back();
+    }
+
+    if (version != "PENTAGO_SAVE_1") {
+        cout << Colors::RED << "Версия файла сохранения не поддерживается.\n" << Colors::RESET;
+        return false;
+    }
+
+    if (!firstName.empty() && firstName.back() == '\r') {
+        firstName.pop_back();
+    }
+    if (!secondName.empty() && secondName.back() == '\r') {
+        secondName.pop_back();
+    }
+
+    int loadedPlayer = -1;
+    int loadedMoves = -1;
+    stringstream moveInput(moveLine);
+    char extra;
+
+    if (firstName.empty() || secondName.empty() ||
+        !(moveInput >> loadedPlayer >> loadedMoves) ||
+        (moveInput >> extra) ||
+        (loadedPlayer != 0 && loadedPlayer != 1) ||
+        loadedMoves < 0 || loadedMoves >= 36) {
+        cout << Colors::RED << "Данные сохранения некорректны.\n" << Colors::RESET;
+        return false;
+    }
+
+    Board loadedBoard;
+    if (!loadedBoard.load(file)) {
+        cout << Colors::RED << "Игровое поле в файле повреждено.\n" << Colors::RESET;
+        return false;
+    }
+
+    // проверяем число фишек и чей сейчас ход
+    if (loadedBoard.countPieces() != loadedMoves ||
+        loadedPlayer != loadedMoves % 2 ||
+        loadedBoard.hasFive('X') || loadedBoard.hasFive('O') ||
+        loadedBoard.full()) {
+        cout << Colors::RED << "Это сохранение уже завершённой или некорректной партии.\n"
+             << Colors::RESET;
+        return false;
+    }
+
+    first.name = firstName;
+    first.symbol = 'X';
+    second.name = secondName;
+    second.symbol = 'O';
+    currentPlayer = loadedPlayer;
+    moves = loadedMoves;
+    board = loadedBoard;
+    gameReady = true;
+
+    cout << Colors::GREEN << "Игра загружена.\n" << Colors::RESET;
+    return true;
 }

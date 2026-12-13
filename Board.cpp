@@ -1,6 +1,7 @@
 #include "Board.h"
 
 #include <iostream>
+#include <string>
 
 using namespace std;
 
@@ -139,5 +140,63 @@ bool Board::full() const {
         }
     }
 
+    return true;
+}
+
+// считаем фишки на поле
+int Board::countPieces() const {
+    int count = 0;
+
+    for (const auto& row : cells) {
+        for (char cell : row) {
+            if (cell == 'X' || cell == 'O') {
+                count++;
+            }
+        }
+    }
+
+    return count;
+}
+
+// записываем поле в файл
+void Board::save(ofstream& file) const {
+    for (const auto& row : cells) {
+        for (char cell : row) {
+            file << cell;
+        }
+        file << '\n';
+    }
+}
+
+// читаем поле из файла и проверяем его перед загрузкой
+bool Board::load(ifstream& file) {
+    vector<vector<char>> loaded(6, vector<char>(6, '.'));
+
+    for (int row = 0; row < 6; row++) {
+        string line;
+
+        if (!getline(file, line)) {
+            return false;
+        }
+
+        // убираем лишний символ конца строки из файла Windows
+        if (!line.empty() && line.back() == '\r') {
+            line.pop_back();
+        }
+
+        if (line.size() != 6) {
+            return false;
+        }
+
+        for (int col = 0; col < 6; col++) {
+            if (line[col] != '.' && line[col] != 'X' && line[col] != 'O') {
+                return false;
+            }
+
+            loaded[row][col] = line[col];
+        }
+    }
+
+    cells = loaded;
     return true;
 }
