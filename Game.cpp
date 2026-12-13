@@ -2,16 +2,113 @@
 #include "ConsoleColors.h"
 
 #include <algorithm>
+#include <chrono>
 #include <fstream>
 #include <iostream>
 #include <limits>
 #include <sstream>
+#include <thread>
 
 using namespace std;
 
 namespace {
     const string SAVE_FILE = "pentago_save.txt";
     const string RECORDS_FILE = "pentago_records.txt";
+
+    // показываем надпись постепенно, не разрывая символы UTF-8
+    void printAnimatedLines(const vector<string>& lines, int delay, bool rainbow) {
+        const string rainbowColors[] = {
+            "\033[31m", "\033[33m", "\033[32m",
+            "\033[36m", "\033[34m", "\033[35m"
+        };
+
+        cout << '\n';
+
+        for (const string& line : lines) {
+            size_t position = 0;
+            int colorIndex = 0;
+
+            while (position < line.size()) {
+                unsigned char firstByte = static_cast<unsigned char>(line[position]);
+                size_t charLength = 1;
+
+                if ((firstByte & 0xE0) == 0xC0) {
+                    charLength = 2;
+                } else if ((firstByte & 0xF0) == 0xE0) {
+                    charLength = 3;
+                } else if ((firstByte & 0xF8) == 0xF0) {
+                    charLength = 4;
+                }
+
+                string symbol = line.substr(position, charLength);
+
+                if (rainbow && symbol != " ") {
+                    cout << rainbowColors[colorIndex % 6];
+                    colorIndex++;
+                } else if (!rainbow) {
+                    cout << Colors::YELLOW;
+                }
+
+                cout << symbol;
+                cout.flush();
+                this_thread::sleep_for(chrono::milliseconds(delay));
+                position += charLength;
+            }
+
+            cout << Colors::RESET << '\n';
+        }
+    }
+
+    // собираем большое слово FRIENDSHIP из символов
+    vector<string> makeFriendshipArt() {
+        const vector<vector<string>> letters = {
+            {"#####", "#....", "#....", "####.", "#....", "#....", "#...."}, // F
+            {"####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#"}, // R
+            {"#####", "..#..", "..#..", "..#..", "..#..", "..#..", "#####"}, // I
+            {"#####", "#....", "#....", "####.", "#....", "#....", "#####"}, // E
+            {"#...#", "##..#", "#.#.#", "#..##", "#...#", "#...#", "#...#"}, // N
+            {"####.", "#...#", "#...#", "#...#", "#...#", "#...#", "####."}, // D
+            {".####", "#....", "#....", ".###.", "....#", "....#", "####."}, // S
+            {"#...#", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"}, // H
+            {"#####", "..#..", "..#..", "..#..", "..#..", "..#..", "#####"}, // I
+            {"####.", "#...#", "#...#", "####.", "#....", "#....", "#...."}  // P
+        };
+
+        vector<string> art(7);
+
+        for (int row = 0; row < 7; row++) {
+            for (const auto& letter : letters) {
+                art[row] += letter[row];
+                art[row] += ' ';
+            }
+        }
+
+        return art;
+    }
+
+    // анимация победы с рисунком из сообщения
+    void showVictoryAnimation(const Player& winner) {
+        const vector<string> art = {
+            "██╗     ██╗██████╗  ██████╗██████████╗  ████╗  ██████╗  ██╗     ██╗",
+            "██║     ██║╚═██╔═╝██╔═════╝╚═══██╔═══╝██╔═══██╗██╔═══██╗╚═██╗ ██╔═╝",
+            "██║     ██║  ██║  ██║          ██║    ██║   ██║██████╔═╝  ╚═██╔═╝",
+            "╚═██╗ ██╔═╝  ██║  ██║          ██║    ██║   ██║██╔═██║      ██║",
+            "  ╚═██╔═╝  ██████╗╚═██████╗    ██║    ╚═████╔═╝██║ ╚═██╗    ██║",
+            "    ╚═╝    ╚═════╝  ╚═════╝    ╚═╝      ╚═══╝  ╚═╝   ╚═╝    ╚═╝"
+        };
+
+        printAnimatedLines(art, 7, false);
+        cout << Colors::YELLOW << "\nПОБЕДА!\n" << Colors::RESET;
+        cout << Colors::GREEN << "Победитель: " << winner.name
+             << " (" << winner.symbol << ")\n" << Colors::RESET;
+    }
+
+    // радужная анимация для ничьей
+    void showFriendshipAnimation() {
+        printAnimatedLines(makeFriendshipArt(), 3, true);
+        cout << Colors::YELLOW << "\nFRIENDSHIP!\n" << Colors::RESET;
+        cout << "Ничья! Главное, что сыграли вместе :)\n";
+    }
 }
 
 // читаем выбранный пункт меню, q — выход
