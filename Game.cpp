@@ -438,3 +438,119 @@ void Game::showRecords() const {
 
     cout << '\n';
 }
+
+// проверяем, есть ли победитель или ничья
+bool Game::checkGameEnd() {
+    bool firstWon = board.hasFive('X');
+    bool secondWon = board.hasFive('O');
+
+    board.print();
+
+    if (firstWon && secondWon) {
+        gameReady = false;
+        showFriendshipAnimation();
+        return true;
+    }
+
+    if (firstWon || secondWon) {
+        Player& winner = firstWon ? first : second;
+        Player& loser = firstWon ? second : first;
+
+        updateRecords(winner.name, loser.name);
+        showVictoryAnimation(winner);
+        gameReady = false;
+        return true;
+    }
+
+    if (board.full()) {
+        gameReady = false;
+        showFriendshipAnimation();
+        return true;
+    }
+
+    return false;
+}
+
+// играем, пока партия не закончится или игрок не выйдет
+Game::PlayResult Game::play() {
+    while (true) {
+        cout << "\n" << Colors::YELLOW << "===== ПЕНТАГО =====" << Colors::RESET << "\n";
+        board.print();
+
+        MoveResult result = makeMove();
+
+        if (result == MoveResult::BackToMenu || result == MoveResult::Saved) {
+            return PlayResult::Paused;
+        }
+
+        if (result == MoveResult::ExitProgram) {
+            return PlayResult::ExitProgram;
+        }
+
+        if (result == MoveResult::Retry) {
+            continue;
+        }
+
+        if (checkGameEnd()) {
+            return PlayResult::Finished;
+        }
+
+        currentPlayer = 1 - currentPlayer;
+    }
+}
+
+// загружаем рекорды и показываем меню
+void Game::run() {
+    first.symbol = 'X';
+    second.symbol = 'O';
+    loadRecords();
+
+    while (true) {
+        cout << "\n" << Colors::YELLOW << "===== ПЕНТАГО =====" << Colors::RESET << "\n";
+        cout << "1. Ввести имена игроков\n";
+        cout << "2. Начать / продолжить игру\n";
+        cout << "3. Загрузить сохранённую игру\n";
+        cout << "4. Показать рекорды\n";
+        cout << "5. Выход\n";
+
+        int choice;
+        if (!readMenuChoice(choice)) {
+            cout << "До свидания!\n";
+            return;
+        }
+
+        if (choice == 1) {
+            if (!choosePlayers()) {
+                cout << "До свидания!\n";
+                return;
+            }
+        } else if (choice == 2) {
+            if (!gameReady) {
+                cout << Colors::RED << "Сначала введите имена игроков или загрузите игру.\n"
+                     << Colors::RESET;
+                continue;
+            }
+
+            PlayResult result = play();
+
+            if (result == PlayResult::ExitProgram) {
+                cout << "До свидания!\n";
+                return;
+            }
+        } else if (choice == 3) {
+            if (loadGame()) {
+                PlayResult result = play();
+
+                if (result == PlayResult::ExitProgram) {
+                    cout << "До свидания!\n";
+                    return;
+                }
+            }
+        } else if (choice == 4) {
+            showRecords();
+        } else if (choice == 5) {
+            cout << "До свидания!\n";
+            return;
+        }
+    }
+}
