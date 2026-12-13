@@ -519,7 +519,69 @@ void Game::showRecords() const {
             return firstRecord.losses < secondRecord.losses;
         });
 
-    cout << "\nТаблица рекордов:\n";
+    // считаем длину текста по символам, чтобы русские буквы не сбивали таблицу
+    auto textLength = [](const string& value) {
+        int length = 0;
+
+        for (unsigned char symbol : value) {
+            if ((symbol & 0xC0) != 0x80) {
+                length++;
+            }
+        }
+
+        return length;
+    };
+
+    // добавляем пробелы для ровных колонок
+    auto padRight = [&](const string& value, int width) {
+        int spaces = width - textLength(value);
+        return value + string(spaces > 0 ? spaces : 0, ' ');
+    };
+
+    auto padLeft = [&](const string& value, int width) {
+        int spaces = width - textLength(value);
+        return string(spaces > 0 ? spaces : 0, ' ') + value;
+    };
+
+    const int placeWidth = 6;
+    const int winsWidth = 8;
+    const int lossesWidth = 12;
+    int playerWidth = textLength("Игрок");
+
+    // подбираем ширину колонки под самое длинное имя
+    for (const auto& record : sortedRecords) {
+        int nameLength = textLength(record.name);
+
+        if (nameLength > playerWidth) {
+            playerWidth = nameLength;
+        }
+    }
+
+    if (playerWidth < 18) {
+        playerWidth = 18;
+    }
+
+    auto printBorder = [&]() {
+        cout << "+"
+             << string(placeWidth + 2, '-') << "+"
+             << string(playerWidth + 2, '-') << "+"
+             << string(winsWidth + 2, '-') << "+"
+             << string(lossesWidth + 2, '-') << "+\n";
+    };
+
+    cout << "\n" << Colors::YELLOW
+         << "========== ТАБЛИЦА РЕКОРДОВ ==========\n"
+         << Colors::RESET;
+
+    printBorder();
+
+    cout << "| " << padRight("Место", placeWidth)
+         << " | " << padRight("Игрок", playerWidth)
+         << " | " << padRight("Победы", winsWidth)
+         << " | " << padRight("Поражения", lossesWidth)
+         << " |\n";
+
+    printBorder();
 
     int limit = static_cast<int>(sortedRecords.size());
 
@@ -528,11 +590,14 @@ void Game::showRecords() const {
     }
 
     for (int i = 0; i < limit; i++) {
-        cout << i + 1 << ". " << sortedRecords[i].name
-             << " — победы: " << sortedRecords[i].wins
-             << ", поражения: " << sortedRecords[i].losses << '\n';
+        cout << "| " << padLeft(to_string(i + 1), placeWidth)
+             << " | " << padRight(sortedRecords[i].name, playerWidth)
+             << " | " << padLeft(to_string(sortedRecords[i].wins), winsWidth)
+             << " | " << padLeft(to_string(sortedRecords[i].losses), lossesWidth)
+             << " |\n";
     }
 
+    printBorder();
     cout << '\n';
 }
 
