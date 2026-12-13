@@ -1,10 +1,18 @@
 #include "Game.h"
 #include "ConsoleColors.h"
 
+#include <algorithm>
+#include <fstream>
 #include <iostream>
+#include <limits>
 #include <sstream>
 
 using namespace std;
+
+namespace {
+    const string SAVE_FILE = "pentago_save.txt";
+    const string RECORDS_FILE = "pentago_records.txt";
+}
 
 // читаем выбранный пункт меню, q — выход
 bool Game::readMenuChoice(int& choice) {
@@ -207,4 +215,342 @@ Game::MoveResult Game::makeMove() {
     moves++;
 
     return MoveResult::Completed;
+}
+
+// сохраняем незаконченную игру в файл
+bool Game::saveGame() const {
+    ofstream file(SAVE_FILE);
+
+    if (!file) {
+        cout << Colors::RED << "Не удалось сохранить игру.\n" << Colors::RESET;
+        return false;
+    }
+
+    file << "PENTAGO_SAVE_1\n";
+    file << first.name << '\n';
+    file << second.name << '\n';
+    file << currentPlayer << ' ' << moves << '\n';
+    board.save(file);
+
+    if (!file) {
+        cout << Colors::RED << "При записи файла произошла ошибка.\n" << Colors::RESET;
+        return false;
+    }
+
+    cout << Colors::GREEN << "Игра сохранена в файл " << SAVE_FILE << ".\n" << Colors::RESET;
+    return true;
+}
+
+// проверяем сохранение перед загрузкой
+bool Game::loadGame() {
+    ifstream file(SAVE_FILE);
+
+    if (!file) {
+        cout << Colors::RED << "Файл сохранения не найден.\n" << Colors::RESET;
+        return false;
+    }
+
+    string version;
+    string firstName;
+    string secondName;
+    string moveLine;
+
+    if (!getline(file, version) ||
+        !getline(file, firstName) || !getline(file, secondName) ||
+        !getline(file, moveLine)) {
+        cout << Colors::RED << "Файл сохранения повреждён.\n" << Colors::RESET;
+        return false;
+    }
+
+    if (!version.empty() && version.back() == '\r') {
+        version.pop_back();
+    }
+    if (!moveLine.empty() && moveLine.back() == '\r') {
+        moveLine.pop_back();
+    }
+
+    if (version != "PENTAGO_SAVE_1") {
+        cout << Colors::RED << "Версия файла сохранения не поддерживается.\n" << Colors::RESET;
+        return false;
+    }
+
+    if (!firstName.empty() && firstName.back() == '\r') {
+        firstName.pop_back();
+    }
+    if (!secondName.empty() && secondName.back() == '\r') {
+        secondName.pop_back();
+    }
+
+    int loadedPlayer = -1;
+    int loadedMoves = -1;
+    stringstream moveInput(moveLine);
+    char extra;
+
+    if (firstName.empty() || secondName.empty() ||
+        !(moveInput >> loadedPlayer >> loadedMoves) ||
+        (moveInput >> extra) ||
+        (loadedPlayer != 0 && loadedPlayer != 1) ||
+        loadedMoves < 0 || loadedMoves >= 36) {
+        cout << Colors::RED << "Данные сохранения некорректны.\n" << Colors::RESET;
+        return false;
+    }
+
+    Board loadedBoard;
+    if (!loadedBoard.load(file)) {
+        cout << Colors::RED << "Игровое поле в файле повреждено.\n" << Colors::RESET;
+        return false;
+    }
+
+    // проверяем число фишек и чей сейчас ход
+    if (loadedBoard.countPieces() != loadedMoves ||
+        loadedPlayer != loadedMoves % 2 ||
+        loadedBoard.hasFive('X') || loadedBoard.hasFive('O') ||
+        loadedBoard.full()) {
+        cout << Colors::RED << "Это сохранение уже завершённой или некорректной партии.\n"
+             << Colors::RESET;
+        return false;
+    }
+
+    first.name = firstName;
+    first.symbol = 'X';
+    second.name = secondName;
+    second.symbol = 'O';
+    currentPlayer = loadedPlayer;
+    moves = loadedMoves;
+    board = loadedBoard;
+    gameReady = true;
+
+    cout << Colors::GREEN << "Игра загружена.\n" << Colors::RESET;
+    return true;
+}
+
+// ищем игрока в таблице или добавляем его
+Record& Game::findOrCreateRecord(const string& name) {
+    for (auto& record : records) {
+        if (record.name == name) {
+            return record;
+        }
+    }
+
+    Record newRecord;
+    newRecord.name = name;
+    records.push_back(newRecord);
+    return records.back();
+}
+
+// сохраняем рекорды в файл
+void Game::saveRecords() const {
+    ofstream file(RECORDS_FILE);
+
+    if (!file) {
+        cout << Colors::RED << "Не удалось сохранить таблицу рекордов.\n" << Colors::RESET;
+        return;
+    }
+
+    for (const auto& record : records) {
+        file << record.name << '\n';
+        file << record.wins << ' ' << record.losses << '\n';
+    }
+}
+
+// читаем рекорды из файла при запуске
+void Game::loadRecords() {
+    ifstream file(RECORDS_FILE);
+
+    if (!file) {
+        return;
+    }
+
+    records.clear();
+
+    string name;
+    while (getline(file, name)) {
+        if (!name.empty() && name.back() == '\r') {
+            name.pop_back();
+        }
+
+        if (name.empty()) {
+            continue;
+        }
+
+        int wins;
+        int losses;
+
+        if (!(file >> wins >> losses)) {
+            break;
+        }
+
+        file.ignore(numeric_limits<streamsize>::max(), '\n');
+
+        if (wins < 0 || losses < 0) {
+            continue;
+        }
+
+        Record record;
+        record.name = name;
+        record.wins = wins;
+        record.losses = losses;
+        records.push_back(record);
+    }
+}
+
+// добавляем победу и поражение игрокам и сохраняем рекорды
+void Game::updateRecords(const string& winnerName, const string& loserName) {
+    Record& winnerRecord = findOrCreateRecord(winnerName);
+    winnerRecord.wins++;
+
+    Record& loserRecord = findOrCreateRecord(loserName);
+    loserRecord.losses++;
+
+    saveRecords();
+}
+
+// выводим до десяти игроков с наибольшим числом побед
+void Game::showRecords() const {
+    if (records.empty()) {
+        cout << "\nПока нет завершённых партий и рекордов.\n\n";
+        return;
+    }
+
+    vector<Record> sortedRecords = records;
+
+    sort(sortedRecords.begin(), sortedRecords.end(),
+        [](const Record& firstRecord, const Record& secondRecord) {
+            if (firstRecord.wins != secondRecord.wins) {
+                return firstRecord.wins > secondRecord.wins;
+            }
+            return firstRecord.losses < secondRecord.losses;
+        });
+
+    cout << "\nТаблица рекордов:\n";
+
+    int limit = static_cast<int>(sortedRecords.size());
+
+    if (limit > 10) {
+        limit = 10;
+    }
+
+    for (int i = 0; i < limit; i++) {
+        cout << i + 1 << ". " << sortedRecords[i].name
+             << " — победы: " << sortedRecords[i].wins
+             << ", поражения: " << sortedRecords[i].losses << '\n';
+    }
+
+    cout << '\n';
+}
+
+// проверяем, есть ли победитель или ничья
+bool Game::checkGameEnd() {
+    bool firstWon = board.hasFive('X');
+    bool secondWon = board.hasFive('O');
+
+    board.print();
+
+    if (firstWon && secondWon) {
+        gameReady = false;
+        showFriendshipAnimation();
+        return true;
+    }
+
+    if (firstWon || secondWon) {
+        Player& winner = firstWon ? first : second;
+        Player& loser = firstWon ? second : first;
+
+        updateRecords(winner.name, loser.name);
+        showVictoryAnimation(winner);
+        gameReady = false;
+        return true;
+    }
+
+    if (board.full()) {
+        gameReady = false;
+        showFriendshipAnimation();
+        return true;
+    }
+
+    return false;
+}
+
+// играем, пока партия не закончится или игрок не выйдет
+Game::PlayResult Game::play() {
+    while (true) {
+        cout << "\n" << Colors::YELLOW << "===== ПЕНТАГО =====" << Colors::RESET << "\n";
+        board.print();
+
+        MoveResult result = makeMove();
+
+        if (result == MoveResult::BackToMenu || result == MoveResult::Saved) {
+            return PlayResult::Paused;
+        }
+
+        if (result == MoveResult::ExitProgram) {
+            return PlayResult::ExitProgram;
+        }
+
+        if (result == MoveResult::Retry) {
+            continue;
+        }
+
+        if (checkGameEnd()) {
+            return PlayResult::Finished;
+        }
+
+        currentPlayer = 1 - currentPlayer;
+    }
+}
+
+// загружаем рекорды и показываем меню
+void Game::run() {
+    first.symbol = 'X';
+    second.symbol = 'O';
+    loadRecords();
+
+    while (true) {
+        cout << "\n" << Colors::YELLOW << "===== ПЕНТАГО =====" << Colors::RESET << "\n";
+        cout << "1. Ввести имена игроков\n";
+        cout << "2. Начать / продолжить игру\n";
+        cout << "3. Загрузить сохранённую игру\n";
+        cout << "4. Показать рекорды\n";
+        cout << "5. Выход\n";
+
+        int choice;
+        if (!readMenuChoice(choice)) {
+            cout << "До свидания!\n";
+            return;
+        }
+
+        if (choice == 1) {
+            if (!choosePlayers()) {
+                cout << "До свидания!\n";
+                return;
+            }
+        } else if (choice == 2) {
+            if (!gameReady) {
+                cout << Colors::RED << "Сначала введите имена игроков или загрузите игру.\n"
+                     << Colors::RESET;
+                continue;
+            }
+
+            PlayResult result = play();
+
+            if (result == PlayResult::ExitProgram) {
+                cout << "До свидания!\n";
+                return;
+            }
+        } else if (choice == 3) {
+            if (loadGame()) {
+                PlayResult result = play();
+
+                if (result == PlayResult::ExitProgram) {
+                    cout << "До свидания!\n";
+                    return;
+                }
+            }
+        } else if (choice == 4) {
+            showRecords();
+        } else if (choice == 5) {
+            cout << "До свидания!\n";
+            return;
+        }
+    }
 }
