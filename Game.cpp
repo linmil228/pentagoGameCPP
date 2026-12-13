@@ -1,14 +1,17 @@
 #include "Game.h"
 #include "ConsoleColors.h"
 
+#include <algorithm>
 #include <fstream>
 #include <iostream>
+#include <limits>
 #include <sstream>
 
 using namespace std;
 
 namespace {
     const string SAVE_FILE = "pentago_save.txt";
+    const string RECORDS_FILE = "pentago_records.txt";
 }
 
 // читаем выбранный пункт меню, q — выход
@@ -319,4 +322,119 @@ bool Game::loadGame() {
 
     cout << Colors::GREEN << "Игра загружена.\n" << Colors::RESET;
     return true;
+}
+
+// ищем игрока в таблице или добавляем его
+Record& Game::findOrCreateRecord(const string& name) {
+    for (auto& record : records) {
+        if (record.name == name) {
+            return record;
+        }
+    }
+
+    Record newRecord;
+    newRecord.name = name;
+    records.push_back(newRecord);
+    return records.back();
+}
+
+// сохраняем рекорды в файл
+void Game::saveRecords() const {
+    ofstream file(RECORDS_FILE);
+
+    if (!file) {
+        cout << Colors::RED << "Не удалось сохранить таблицу рекордов.\n" << Colors::RESET;
+        return;
+    }
+
+    for (const auto& record : records) {
+        file << record.name << '\n';
+        file << record.wins << ' ' << record.losses << '\n';
+    }
+}
+
+// читаем рекорды из файла при запуске
+void Game::loadRecords() {
+    ifstream file(RECORDS_FILE);
+
+    if (!file) {
+        return;
+    }
+
+    records.clear();
+
+    string name;
+    while (getline(file, name)) {
+        if (!name.empty() && name.back() == '\r') {
+            name.pop_back();
+        }
+
+        if (name.empty()) {
+            continue;
+        }
+
+        int wins;
+        int losses;
+
+        if (!(file >> wins >> losses)) {
+            break;
+        }
+
+        file.ignore(numeric_limits<streamsize>::max(), '\n');
+
+        if (wins < 0 || losses < 0) {
+            continue;
+        }
+
+        Record record;
+        record.name = name;
+        record.wins = wins;
+        record.losses = losses;
+        records.push_back(record);
+    }
+}
+
+// добавляем победу и поражение игрокам и сохраняем рекорды
+void Game::updateRecords(const string& winnerName, const string& loserName) {
+    Record& winnerRecord = findOrCreateRecord(winnerName);
+    winnerRecord.wins++;
+
+    Record& loserRecord = findOrCreateRecord(loserName);
+    loserRecord.losses++;
+
+    saveRecords();
+}
+
+// выводим до десяти игроков с наибольшим числом побед
+void Game::showRecords() const {
+    if (records.empty()) {
+        cout << "\nПока нет завершённых партий и рекордов.\n\n";
+        return;
+    }
+
+    vector<Record> sortedRecords = records;
+
+    sort(sortedRecords.begin(), sortedRecords.end(),
+        [](const Record& firstRecord, const Record& secondRecord) {
+            if (firstRecord.wins != secondRecord.wins) {
+                return firstRecord.wins > secondRecord.wins;
+            }
+            return firstRecord.losses < secondRecord.losses;
+        });
+
+    cout << "\nТаблица рекордов:\n";
+
+    int limit = static_cast<int>(sortedRecords.size());
+
+    if (limit > 10) {
+        limit = 10;
+    }
+
+    for (int i = 0; i < limit; i++) {
+        cout << i + 1 << ". " << sortedRecords[i].name
+             << " — победы: " << sortedRecords[i].wins
+             << ", поражения: " << sortedRecords[i].losses << '\n';
+    }
+
+    cout << '\n';
 }
